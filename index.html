@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>LageMierdVersiertWeb</title>
+	<base href="/LageMierdVersiert/" />
+	<link href="_framework/dotnet.34cp7qa2hw.js" rel="preload" as="script" fetchpriority="high" crossorigin="anonymous" integrity="sha256-bceBYnRb8RamSLwG3bHPxm2dqqj3ry/Q9b9qJx20Fx4=" />
+	<link rel="stylesheet" href="css/app.css" />
+	<link rel="stylesheet" href="css/leaflet.css" />
+	<!-- If you add any scoped CSS files, uncomment the following to load them
+	<link href="LageMierdVersiertWeb.styles.css" rel="stylesheet" /> -->
+	<link href="manifest.webmanifest" rel="manifest" />
+	<link rel="apple-touch-icon" sizes="512x512" href="icon-512.png" />
+	<link rel="apple-touch-icon" sizes="192x192" href="icon-192.png" />
+	<script type="importmap">{
+  "imports": {
+    "./_framework/blazor.webassembly.js": "./_framework/blazor.webassembly.sqtsbfbg9z.js",
+    "./_framework/dotnet.js": "./_framework/dotnet.34cp7qa2hw.js",
+    "./_framework/dotnet.native.js": "./_framework/dotnet.native.bbiwzaak48.js",
+    "./_framework/dotnet.runtime.js": "./_framework/dotnet.runtime.l54crp4aof.js"
+  },
+  "scopes": {},
+  "integrity": {
+    "./_framework/blazor.webassembly.js": "sha256-bENDTeVDygKcWY0OWLqeiW3G77gsr9+HwOycG+C0gYA=",
+    "./_framework/blazor.webassembly.sqtsbfbg9z.js": "sha256-bENDTeVDygKcWY0OWLqeiW3G77gsr9+HwOycG+C0gYA=",
+    "./_framework/dotnet.34cp7qa2hw.js": "sha256-bceBYnRb8RamSLwG3bHPxm2dqqj3ry/Q9b9qJx20Fx4=",
+    "./_framework/dotnet.js": "sha256-bceBYnRb8RamSLwG3bHPxm2dqqj3ry/Q9b9qJx20Fx4=",
+    "./_framework/dotnet.native.bbiwzaak48.js": "sha256-SdDlvEu8c0iHGxmLq87F729/b/ZV4MXsRiYPEBeHugI=",
+    "./_framework/dotnet.native.js": "sha256-SdDlvEu8c0iHGxmLq87F729/b/ZV4MXsRiYPEBeHugI=",
+    "./_framework/dotnet.runtime.js": "sha256-CV91s0qrgeRX6YQJtZMc3TAjlZUHYJFvXPEmv2nIgjE=",
+    "./_framework/dotnet.runtime.l54crp4aof.js": "sha256-CV91s0qrgeRX6YQJtZMc3TAjlZUHYJFvXPEmv2nIgjE="
+  }
+}</script>
+</head>
+
+<body>
+	<div id="app">
+		<svg class="loading-progress">
+			<circle r="40%" cx="50%" cy="50%" />
+			<circle r="40%" cx="50%" cy="50%" />
+		</svg>
+		<div class="loading-progress-text"></div>
+	</div>
+
+	<div id="blazor-error-ui">
+		An unhandled error has occurred.
+		<a href="." class="reload">Reload</a>
+		<span class="dismiss">🗙</span>
+	</div>
+	<script src="js/leaflet.js"></script>
+	<script>
+		window.kerstKaart = {
+			map: null,
+			markersLayer: null,
+			dotNetHelper: null,
+			userMarker: null,
+			userCirkel: null,
+			watchId: null,
+
+			init: function (dotNetRef) {
+				this.dotNetHelper = dotNetRef;
+
+				if (this.map) {
+					this.map.remove();
+				}
+				// Reset de oude GPS-stippen zodat ze op de nieuwe kaart weer getekend worden
+				this.userMarker = null;
+				this.userCirkel = null;
+				// Centreer op Lage Mierde (Dorpsplein)
+				this.map = L.map('kaart-container').setView([51.4046, 5.1467], 14);
+
+				L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+					attribution: '© OpenStreetMap'
+				}).addTo(this.map);
+
+				this.markersLayer = L.layerGroup().addTo(this.map);
+			},
+
+			plaatsSpelden: function (punten) {
+				if (!this.map || !this.markersLayer) return;
+				this.markersLayer.clearLayers();
+
+				punten.forEach(p => {
+					const kleur = p.bezocht ? '#16a34a' : '#dc2626';
+					const marker = L.circleMarker([p.lat, p.lon], {
+						radius: 9,
+						fillColor: kleur,
+						color: '#ffffff',
+						weight: 2,
+						opacity: 1,
+						fillOpacity: 0.9
+					});
+
+					// Veilig quotes escapen voor in de HTML-knop
+					const veiligeTitel = p.titel.replace(/'/g, "\\'");
+					const knopTekst = p.bezocht ? '✅ Bezocht (ongedaan maken)' : '🎄 Markeer als bezocht';
+					const knopKleur = p.bezocht ? '#16a34a' : '#b91c1c';
+
+					const popupHtml = `
+														<div style="text-align:center; min-width: 150px;">
+																<strong style="font-size: 14px;">${p.titel}</strong><br>
+																<button onclick="window.kerstKaart.klikOpAdres('${veiligeTitel}')"
+																				style="margin-top: 8px; padding: 6px 10px; border: none; border-radius: 6px; background-color: ${knopKleur}; color: white; font-weight: bold; cursor: pointer; width: 100%;">
+																		${knopTekst}
+																</button>
+														</div>
+												`;
+
+					marker.bindPopup(popupHtml);
+					marker.addTo(this.markersLayer);
+				});
+			},
+
+			klikOpAdres: function (sleutel) {
+				if (this.dotNetHelper) {
+					this.dotNetHelper.invokeMethodAsync('ToggleAdresVanuitKaart', sleutel);
+				}
+			},
+
+			toonMijnLocatie: function (lat, lon, nauwkeurigheid, centreerKaart) {
+				if (!this.map) return;
+
+				if (this.userMarker) {
+					this.userMarker.setLatLng([lat, lon]);
+					this.userCirkel.setLatLng([lat, lon]);
+					this.userCirkel.setRadius(nauwkeurigheid);
+				} else {
+					// Lichtblauwe cirkel voor GPS-nauwkeurigheid
+					this.userCirkel = L.circle([lat, lon], {
+						radius: nauwkeurigheid,
+						color: '#2563eb',
+						fillColor: '#3b82f6',
+						fillOpacity: 0.15,
+						weight: 1
+					}).addTo(this.map);
+
+					// Duidelijke blauwe stip met witte rand (zoals Google Maps)
+					this.userMarker = L.circleMarker([lat, lon], {
+						radius: 8,
+						fillColor: '#2563eb',
+						color: '#ffffff',
+						weight: 3,
+						opacity: 1,
+						fillOpacity: 1
+					}).bindPopup('📍 Hier loop jij').addTo(this.map);
+				}
+
+				if (centreerKaart) {
+					this.map.setView([lat, lon], 17);
+				}
+			},
+
+			startBrowserGps: function (dotNetRef) {
+				if (!navigator.geolocation) {
+					alert("GPS wordt niet ondersteund door deze browser.");
+					return;
+				}
+				if (this.watchId !== null) {
+					navigator.geolocation.clearWatch(this.watchId);
+				}
+				let eersteKeer = true;
+				this.watchId = navigator.geolocation.watchPosition(
+					(pos) => {
+						this.toonMijnLocatie(
+							pos.coords.latitude,
+							pos.coords.longitude,
+							pos.coords.accuracy,
+							eersteKeer
+						);
+						eersteKeer = false;
+					},
+					(err) => { console.warn("GPS fout:", err.message); },
+					{ enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
+				);
+			},
+
+			stopBrowserGps: function () {
+				if (this.watchId !== null) {
+					navigator.geolocation.clearWatch(this.watchId);
+					this.watchId = null;
+				}
+			}
+		};
+	</script>
+	<script src="_framework/blazor.webassembly.sqtsbfbg9z.js"></script>
+	<script>navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' });</script>
+</body>
+
+</html>
