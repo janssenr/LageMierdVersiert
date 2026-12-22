@@ -99,14 +99,14 @@
 					const knopKleur = p.bezocht ? '#16a34a' : '#b91c1c';
 
 					const popupHtml = `
-														<div style="text-align:center; min-width: 150px;">
-																<strong style="font-size: 14px;">${p.titel}</strong><br>
-																<button onclick="window.kerstKaart.klikOpAdres('${veiligeTitel}')"
-																				style="margin-top: 8px; padding: 6px 10px; border: none; border-radius: 6px; background-color: ${knopKleur}; color: white; font-weight: bold; cursor: pointer; width: 100%;">
-																		${knopTekst}
-																</button>
-														</div>
-												`;
+															<div style="text-align:center; min-width: 150px;">
+																	<strong style="font-size: 14px;">${p.titel}</strong><br>
+																	<button onclick="window.kerstKaart.klikOpAdres('${veiligeTitel}')"
+																					style="margin-top: 8px; padding: 6px 10px; border: none; border-radius: 6px; background-color: ${knopKleur}; color: white; font-weight: bold; cursor: pointer; width: 100%;">
+																			${knopTekst}
+																	</button>
+															</div>
+													`;
 
 					marker.bindPopup(popupHtml);
 					marker.addTo(this.markersLayer);
@@ -185,7 +185,38 @@
 		};
 	</script>
 	<script src="_framework/blazor.webassembly.sqtsbfbg9z.js"></script>
-	<script>navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' });</script>
+	<div id="update-banner" style="display:none; position:fixed; top:0; left:0; right:0; background:#d97706; color:white; text-align:center; padding:12px; z-index:9999; font-weight:bold; box-shadow:0 2px 6px rgba(0,0,0,0.3);">
+		🎄 Er is een update van de route beschikbaar!
+		<button id="btn-update-app" style="margin-left:10px; background:white; color:#b91c1c; border:none; padding:6px 12px; border-radius:6px; font-weight:bold; cursor:pointer;">
+			Nu bijwerken
+		</button>
+	</div>
+
+	<script>
+		if ('serviceWorker' in navigator) {
+			navigator.serviceWorker.register('service-worker.js').then(reg => {
+				reg.addEventListener('updatefound', () => {
+					const newWorker = reg.installing;
+					newWorker.addEventListener('statechange', () => {
+						if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+							document.getElementById('update-banner').style.display = 'block';
+							document.getElementById('btn-update-app').onclick = () => {
+								newWorker.postMessage({ type: 'SKIP_WAITING' });
+							};
+						}
+					});
+				});
+			});
+
+			let refreshing = false;
+			navigator.serviceWorker.addEventListener('controllerchange', () => {
+				if (!refreshing) {
+					refreshing = true;
+					window.location.reload();
+				}
+			});
+		}
+	</script>
 </body>
 
 </html>
