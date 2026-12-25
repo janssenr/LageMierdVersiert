@@ -1,4 +1,4 @@
-/* Manifest version: YvYogVbd */
+/* Manifest version: psq3jjkE */
 // Caution! Be sure you understand the caveats before publishing an application with
 // offline support. See https://aka.ms/blazor-offline-considerations
 
@@ -20,12 +20,23 @@ const manifestUrlList = self.assetsManifest.assets.map(asset => new URL(asset.ur
 async function onInstall(event) {
     console.info('Service worker: Install');
 
-    // Fetch and cache all matching items from the assets manifest
+    const cache = await caches.open(cacheName);
     const assetsRequests = self.assetsManifest.assets
         .filter(asset => offlineAssetsInclude.some(pattern => pattern.test(asset.url)))
         .filter(asset => !offlineAssetsExclude.some(pattern => pattern.test(asset.url)))
-        .map(asset => new Request(asset.url, { integrity: asset.hash, cache: 'no-cache' }));
-    await caches.open(cacheName).then(cache => cache.addAll(assetsRequests));
+        .map(asset => new Request(asset.url, { cache: 'no-cache' }));
+
+    await cache.addAll(assetsRequests);
+
+    // Haal './' schoon op zodat Cloudflare geen redirect-vlag op index.html zet
+    const rootResponse = await fetch('./', { cache: 'no-cache' });
+    if (rootResponse.ok) {
+        await cache.put('index.html', new Response(rootResponse.body, {
+            status: rootResponse.status,
+            statusText: rootResponse.statusText,
+            headers: rootResponse.headers
+        }));
+    }
 }
 
 async function onActivate(event) {
@@ -39,19 +50,23 @@ async function onActivate(event) {
 }
 
 async function onFetch(event) {
-    let cachedResponse = null;
-    if (event.request.method === 'GET') {
-        // For all navigation requests, try to serve index.html from cache,
-        // unless that request is for an offline resource.
-        // If you need some URLs to be server-rendered, edit the following check to exclude those URLs
-        const shouldServeIndexHtml = event.request.mode === 'navigate'
-            && !manifestUrlList.some(url => url === event.request.url);
+    console.info('Service worker: Fetch', event.request.url);
 
-        const request = shouldServeIndexHtml ? 'index.html' : event.request;
-        const cache = await caches.open(cacheName);
-        cachedResponse = await cache.match(request);
+    if (event.request.method !== 'GET') {
+        return fetch(event.request);
     }
 
+    const cache = await caches.open(cacheName);
+
+    // Bij F5 / openen van een pagina: geef altijd direct de schone index.html uit de cache terug
+    if (event.request.mode === 'navigate') {
+        const cachedIndex = await cache.match('index.html');
+        if (cachedIndex) {
+            return cachedIndex;
+        }
+    }
+
+    const cachedResponse = await cache.match(event.request);
     return cachedResponse || fetch(event.request);
 }
 
